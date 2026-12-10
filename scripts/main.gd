@@ -601,6 +601,7 @@ func _creer_ui() -> void:
 			colonne_univers.add_child(sous_titre)
 		var b: Button = Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 15)
 		b.pressed.connect(_choisir_niveau_menu.bind(n))
 		colonne_univers.add_child(b)
 		ui_boutons_niveaux.append(b)
@@ -629,9 +630,7 @@ func _maj_menu() -> void:
 		var texte: String = "%d. %s" % [n + 1, String(niv["nom"])]
 		var cle: String = str(n)
 		if records.has(cle):
-			texte += "   (meilleur : %d coups)" % int(records[cle])
-		if n > debloque:
-			texte += "   — verrouillé"
+			texte += "  · %d" % int(records[cle])
 		b.text = texte
 		b.disabled = n > debloque
 
@@ -694,6 +693,14 @@ func _construire_plateau_niveau() -> void:
 	var centre: Vector3 = Vector3((x_min + x_max) * 0.5, -0.5, (z_min + z_max) * 0.5)
 	_boite(noeud_sol, Vector3(x_max - x_min, 0.6, z_max - z_min), centre, mat_pierre)
 	_boite(noeud_sol, Vector3(x_max - x_min, 0.08, 0.08), Vector3(centre.x, -0.22, z_max), mat_ligne)
+	var mat_plaque: StandardMaterial3D = _mat_lumineux(Color(1.0, 0.7, 0.15), 2.2)
+	for pv in puzzle.pivots:
+		var pp: Vector2i = pv
+		_boite(noeud_sol, Vector3(0.8, 0.03, 0.1), Vector3(pp.x + 0.5, 0.0, pp.y + 0.15), mat_plaque)
+		_boite(noeud_sol, Vector3(0.8, 0.03, 0.1), Vector3(pp.x + 0.5, 0.0, pp.y + 0.85), mat_plaque)
+		_boite(noeud_sol, Vector3(0.1, 0.03, 0.8), Vector3(pp.x + 0.15, 0.0, pp.y + 0.5), mat_plaque)
+		_boite(noeud_sol, Vector3(0.1, 0.03, 0.8), Vector3(pp.x + 0.85, 0.0, pp.y + 0.5), mat_plaque)
+		_boite(noeud_sol, Vector3(0.3, 0.03, 0.3), Vector3(pp.x + 0.5, 0.0, pp.y + 0.5), mat_plaque)
 	var mat_bord: StandardMaterial3D = _mat_lumineux(Color(0.7, 0.35, 1.0), 2.0)
 	_boite(noeud_sol, Vector3(t.x + 0.1, 0.05, 0.05), Vector3(t.x * 0.5, 0.0, 0.0), mat_bord)
 	_boite(noeud_sol, Vector3(t.x + 0.1, 0.05, 0.05), Vector3(t.x * 0.5, 0.0, float(t.z)), mat_bord)
@@ -822,12 +829,19 @@ func _maj_pieces() -> void:
 			if i == puzzle.choix or i == puzzle.main_idx:
 				eclat = 1.7
 			mat = _mat_neon(couleur, eclat, 0.3)
+		var verre: String = String(p.get("transparent", ""))
+		if verre != "":
+			mat = _mat_neon(Color(0.86, 0.96, 1.0, 0.9), 1.2 if i == puzzle.choix or i == puzzle.main_idx else 0.85, 0.1)
 		if p["etat"] == "place":
 			var pos: Vector3i = p["pos"]
 			_ajouter_bloc(cel, Vector3(pos), mat, 1.0)
+			if verre != "":
+				_ajouter_embleme(cel, Vector3(pos), verre)
 		elif i == puzzle.main_idx:
 			var haut: Vector3 = Vector3(puzzle.main_pos.x, t.y + 0.4, puzzle.main_pos.y)
 			_ajouter_bloc(cel, haut, mat, 1.0)
+			if verre != "":
+				_ajouter_embleme(cel, haut, verre)
 			var sol: Vector3i = puzzle.atterrissage()
 			if sol.y >= 0:
 				_ajouter_bloc(cel, Vector3(sol), _mat_neon(Color(1.0, 1.0, 1.0, 0.5), 1.0, 0.12), 1.0)
@@ -839,6 +853,21 @@ func _maj_pieces() -> void:
 		for c in puzzle.solution:
 			var s: Vector3i = c
 			_ajouter_bloc([Vector3i.ZERO], Vector3(s), _mat_neon(Color(1.0, 0.8, 0.3, 0.55), 1.0, 0.08), 1.0)
+
+
+func _ajouter_embleme(cellules: Array, origine: Vector3, vue: String) -> void:
+	var d: Vector3i = Puzzle.dimensions(cellules)
+	var e: Label3D = Label3D.new()
+	e.text = "verre : sans " + String(NOMS_VUES.get(vue, vue))
+	e.pixel_size = 0.008
+	e.font_size = 36
+	e.outline_size = 10
+	e.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	e.no_depth_test = true
+	e.modulate = Color(0.85, 0.97, 1.0)
+	e.outline_modulate = Color(0.1, 0.05, 0.25)
+	e.position = origine + Vector3(d.x * 0.5, d.y + 0.35, d.z * 0.5)
+	noeud_pieces.add_child(e)
 
 
 func _maj_murs() -> void:
@@ -892,7 +921,7 @@ func _maj_ui() -> void:
 		if index_niveau + 1 < liste_niveaux.size():
 			victoire = "Portail rallumé en %d coups !" % puzzle.coups
 		else:
-			victoire = "L'Inversion est terminée : tous les portails brillent !"
+			victoire = "Le Labyrinthe est franchi : tous les portails brillent !"
 	if ui != null:
 		ui_titre.text = titre
 		ui_compteur.text = compteur
@@ -996,6 +1025,9 @@ func cmd_tourner() -> void:
 	if puzzle.main_idx < 0 and puzzle.choix < 0:
 		_statut("Choisis d'abord une pièce.")
 		_rafraichir()
+		return
+	if puzzle.main_idx < 0 and not puzzle.sur_pivot(puzzle.choix):
+		_apres_action(false, "clic", "Ici, une pièce posée ne tourne que sur une plaque dorée.")
 		return
 	_apres_action(puzzle.tourner(), "clic", "Pas la place de tourner cette pièce ici.")
 
@@ -1471,6 +1503,12 @@ func _mode_captures(dossier: String) -> void:
 	await _capture(dossier, "07_inversion_suspendu", 11, -1, false, false, false)
 	await _capture(dossier, "08_inversion_tiroir", 17, 1, false, false, false)
 	await _capture(dossier, "09_inversion_resolu", 19, -1, false, true, false)
+	await _capture(dossier, "10_miroir_tour_de_cristal", 23, -1, false, false, false)
+	await _capture(dossier, "11_miroir_vitrail", 27, 1, false, false, false)
+	await _capture(dossier, "12_miroir_resolu", 29, -1, false, false, false)
+	await _capture(dossier, "13_labyrinthe_plaque", 32, 0, false, false, false)
+	await _capture(dossier, "14_labyrinthe_impasse", 35, 4, false, false, false)
+	await _capture(dossier, "15_labyrinthe_resolu", 39, -1, false, true, false)
 	if echecs == 0:
 		lignes.append("TOUS LES NIVEAUX OK")
 	else:

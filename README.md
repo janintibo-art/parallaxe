@@ -8,9 +8,12 @@ Moteur : Godot 4.3, rendu « Compatibilité ». Les compilations (APK Quest 3,
 EXE Windows) et les captures d'écran sont produites par GitHub Actions et
 publiées dans l'onglet **Releases** du dépôt.
 
-## Contenu de la version 0.3
+## Contenu de la version 0.5
 
-- 20 niveaux, tous vérifiés par un solveur : « L'Éveil » (1 à 10) et « L'Inversion » (11 à 20).
+- 40 niveaux, tous vérifiés par un solveur : « L'Éveil » (1 à 10), « L'Inversion » (11 à 20), « Le Miroir » (21 à 30) et « Le Labyrinthe » (31 à 40).
+- Plaques pivotantes dorées : dans certains niveaux, une pièce posée ne tourne que si elle touche une plaque.
+- Fiche de test PC + Quest : voir `TESTS.md`.
+- Pièces de verre : chacune ne projette pas d'ombre sur un mur précis (emblème « verre : sans FACE », etc.).
 - Gravité orientable (bas, haut, gauche, droite, fond, vers soi) selon les niveaux : les pièces glissent jusqu'à un obstacle.
 - Pièces : cube, duo, coin, L, T (et barre, S prêtes pour la suite).
 - Poser une pièce par le haut (elle tombe), pousser les pièces posées

@@ -36,6 +36,7 @@ var choix: int = -1
 var coups: int = 0
 var historique: Array = []
 var gravites: Array = ["bas"]
+var pivots: Array = []
 var gravite_idx: int = 0
 
 
@@ -99,25 +100,37 @@ func charger(niv: Dictionary) -> void:
 	solution = niv["solution"].duplicate()
 	gravites = niv.get("gravites", ["bas"]).duplicate()
 	gravite_idx = 0
+	pivots = niv.get("pivots", []).duplicate()
 	pieces = []
 	var teinte: int = 0
 	for p in niv["places"]:
-		var cel: Array = normaliser(FORMES[p[0]])
+		var morceaux: PackedStringArray = String(p[0]).split("/")
+		var cel: Array = normaliser(FORMES[morceaux[0]])
 		for _r in range(int(p[2])):
 			cel = tourner_cellules(cel)
 		var pos_depart: Vector3i = p[1]
-		pieces.append({"forme": String(p[0]), "cellules": cel, "pos": pos_depart, "etat": "place", "fixe": false, "teinte": teinte % 3})
+		var transp: String = morceaux[1] if morceaux.size() > 1 else ""
+		pieces.append({"forme": morceaux[0], "cellules": cel, "pos": pos_depart, "etat": "place", "fixe": false, "teinte": teinte % 3, "transparent": transp})
 		teinte += 1
 	for f in niv["reserve"]:
-		var cel_r: Array = normaliser(FORMES[f])
-		pieces.append({"forme": String(f), "cellules": cel_r, "pos": Vector3i.ZERO, "etat": "reserve", "fixe": false, "teinte": teinte % 3})
+		var morceaux_r: PackedStringArray = String(f).split("/")
+		var cel_r: Array = normaliser(FORMES[morceaux_r[0]])
+		var transp_r: String = morceaux_r[1] if morceaux_r.size() > 1 else ""
+		pieces.append({"forme": morceaux_r[0], "cellules": cel_r, "pos": Vector3i.ZERO, "etat": "reserve", "fixe": false, "teinte": teinte % 3, "transparent": transp_r})
 		teinte += 1
 	for f in niv["fixes"]:
 		var pos_fixe: Vector3i = f
-		pieces.append({"forme": "cube", "cellules": [Vector3i.ZERO], "pos": pos_fixe, "etat": "place", "fixe": true, "teinte": 3})
+		pieces.append({"forme": "cube", "cellules": [Vector3i.ZERO], "pos": pos_fixe, "etat": "place", "fixe": true, "teinte": 3, "transparent": ""})
 	cibles = {}
 	for vue in VUES:
-		cibles[vue] = projeter(solution, vue)
+		if niv.has("cibles"):
+			var liste_cible: Dictionary = {}
+			for c in niv["cibles"][vue]:
+				var v2: Vector2i = c
+				liste_cible[v2] = true
+			cibles[vue] = liste_cible
+		else:
+			cibles[vue] = projeter(solution, vue)
 	main_idx = -1
 	main_pos = Vector2i.ZERO
 	choix = -1
@@ -322,6 +335,8 @@ func tourner() -> bool:
 	var q: Dictionary = pieces[choix]
 	if q["etat"] != "place" or q["fixe"]:
 		return false
+	if not sur_pivot(choix):
+		return false
 	var n: Array = tourner_cellules(q["cellules"])
 	if not libre(n, q["pos"], [choix], occupation()):
 		return false
@@ -330,6 +345,18 @@ func tourner() -> bool:
 	coups += 1
 	gravite()
 	return true
+
+
+func sur_pivot(i: int) -> bool:
+	if pivots.is_empty():
+		return true
+	var p: Dictionary = pieces[i]
+	var pos: Vector3i = p["pos"]
+	for c in p["cellules"]:
+		var v: Vector3i = c
+		if pivots.has(Vector2i(v.x + pos.x, v.z + pos.z)):
+			return true
+	return false
 
 
 func basculer() -> bool:
@@ -386,7 +413,22 @@ func changer_gravite() -> bool:
 
 
 func projection_actuelle(vue: String) -> Dictionary:
-	return projeter(cellules_occupees(), vue)
+	var res: Dictionary = {}
+	for p in pieces:
+		var d: Dictionary = p
+		if d["etat"] != "place" or String(d["transparent"]) == vue:
+			continue
+		var pos: Vector3i = d["pos"]
+		for c in d["cellules"]:
+			var v: Vector3i = c
+			var a: Vector3i = v + pos
+			if vue == "face":
+				res[Vector2i(a.x, a.y)] = true
+			elif vue == "cote":
+				res[Vector2i(a.z, a.y)] = true
+			else:
+				res[Vector2i(a.x, a.z)] = true
+	return res
 
 
 func vue_correcte(vue: String) -> bool:
