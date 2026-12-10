@@ -1,0 +1,141 @@
+name: Compilation PARALLAXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: compilation-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.3"
+  GODOT_REL: "stable"
+
+jobs:
+  tests-captures:
+    name: Tests des niveaux et captures
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Godot
+        run: bash ci/installer_godot.sh editeur
+
+      - name: Installer l'affichage virtuel
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1
+
+      - name: Importer le projet
+        run: timeout 300 godot --headless --path . --import || true
+
+      - name: Jouer les solutions des 10 niveaux et prendre les captures
+        run: |
+          mkdir -p build/captures
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy --xr-mode off -- --captures "$PWD/build/captures" 2>&1 | tee build/captures/journal.txt || true
+          echo "----- rapport -----"
+          cat build/captures/rapport_tests.txt
+          grep -q "TOUS LES NIVEAUX OK" build/captures/rapport_tests.txt
+          if grep -E "SCRIPT ERROR|Parse Error|Compile Error|SHADER ERROR" build/captures/journal.txt; then
+            echo "::error::Erreurs de script détectées, voir journal.txt"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: build/captures
+          if-no-files-found: warn
+
+  windows:
+    name: Export Windows (.exe)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Godot et les modèles Windows
+        run: bash ci/installer_godot.sh windows
+
+      - name: Importer le projet
+        run: timeout 300 godot --headless --path . --import || true
+
+      - name: Exporter
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows" "$PWD/build/windows/parallaxe.exe"
+          ls -la build/windows
+          test -f build/windows/parallaxe.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/windows/parallaxe.exe
+
+  android:
+    name: Export Meta Quest 3 (.apk)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Installer Godot et les modèles Android
+        run: bash ci/installer_godot.sh android
+
+      - name: Greffon OpenXR pour Quest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/greffon_openxr.sh
+
+      - name: Préparer la compilation Gradle
+        run: bash ci/preparer_android.sh
+
+      - name: Importer le projet
+        run: timeout 300 godot --headless --path . --import || true
+
+      - name: Exporter l'APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/ci/parallaxe.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: parallaxe
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: parallaxe
+        run: |
+          mkdir -p build/android
+          godot --headless --path . --export-release "Quest 3" "$PWD/build/android/parallaxe_quest3.apk"
+          ls -la build/android
+          test -f build/android/parallaxe_quest3.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quest3
+          path: build/android/parallaxe_quest3.apk
+
+  publication:
+    name: Publier la version
+    needs: [tests-captures, windows, android]
+    if: always()
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Créer la release avec l'APK, l'EXE et les captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: "Tests et captures : ${{ needs.tests-captures.result }} | Windows : ${{ needs.windows.result }} | Quest 3 : ${{ needs.android.result }}"
+        run: |
+          find dist -type f | sort
+          mapfile -t FICHIERS < <(find dist -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.png' -o -name 'rapport_tests.txt' \) | sort)
+          if [ ${#FICHIERS[@]} -eq 0 ]; then
+            echo "Rien à publier"
+            exit 0
+          fi
+          gh release create "build-${{ github.run_number }}" "${FICHIERS[@]}" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PARALLAXE build ${{ github.run_number }}" --notes "$NOTES"

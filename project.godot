@@ -1,0 +1,33 @@
+; Fichier de configuration du moteur Godot 4.3.
+
+config_version=5
+
+[application]
+
+config/name="PARALLAXE"
+config/description="Les architectes de l'ombre : jeu de réflexion par projections, en VR (Meta Quest 3) et sur PC."
+config/version="0.2"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.png"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/handheld/orientation=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+
+[xr]
+
+openxr/enabled=true
+openxr/enabled.pc_ecran=false
+openxr/reference_space=1
+openxr/startup_alert=false
+shaders/enabled=true
