@@ -16,8 +16,8 @@ const COULEUR_TROP: Color = Color(1.0, 0.18, 0.35)
 const NOMS_VUES: Dictionary = {"face": "FACE", "cote": "CÔTÉ", "dessus": "DESSUS"}
 const NOMS_GRAVITE: Dictionary = {"bas": "vers le bas", "haut": "vers le haut", "est": "vers la droite", "ouest": "vers la gauche", "nord": "vers le fond", "sud": "vers toi"}
 
-const AIDE_PC: String = "Souris : viser · clic gauche = poser / choisir · clic droit glissé = tourner la vue · molette = zoom\nZQSD, WASD ou flèches : déplacer la pièce en main ou pousser la pièce choisie\nEspace : poser · R : tourner · T : basculer · Tab : pièce suivante · G : gravité · U ou Ctrl+Z : annuler · H : indice · F5 : recommencer · N : niveau suivant · Échap : menu"
-const AIDE_VR: String = "Gâchette droite : poser / choisir · Stick droit : déplacer / pousser\nA : tourner · B : basculer · Poignée droite : pièce suivante\nX : annuler · Y : indice · Poignée gauche : gravité · Menu : recommencer\nStick gauche : hauteur (haut/bas), niveaux (gauche/droite) · Gâchette gauche : niveau suivant"
+const AIDE_PC: String = "Souris : viser · clic gauche = poser / choisir · clic droit glissé = tourner la vue · molette = zoom\nZQSD, WASD ou flèches : déplacer la pièce en main ou pousser la pièce choisie\nEspace : poser · R : tourner · T : basculer · Tab : pièce suivante · G : gravité · U ou Ctrl+Z : annuler · H : indice · F5 : recommencer · N : niveau suivant · M : musique · Échap : menu"
+const AIDE_VR: String = "Gâchette droite : poser / choisir · Stick droit : déplacer / pousser\nA : tourner · B : basculer · Poignée droite : pièce suivante\nX : annuler · Y : indice · Poignée gauche : gravité · Menu : recommencer\nStick gauche : hauteur (haut/bas), niveaux (gauche/droite) · Gâchette gauche : niveau suivant\nClic du stick gauche : recentrer le plateau devant toi"
 
 var puzzle: Puzzle = Puzzle.new()
 var liste_niveaux: Array = []
@@ -32,6 +32,11 @@ var statut: String = ""
 var statut_temps: float = 0.0
 var hauteur_table: float = 0.9
 var temps: float = 0.0
+var centre_xz: Vector2 = Vector2.ZERO
+var recentre_auto: bool = false
+var dernier_survol: String = ""
+var musique: AudioStreamPlayer
+var rayon_mat: StandardMaterial3D
 
 var plateau: Node3D
 var noeud_sol: Node3D
@@ -109,6 +114,8 @@ func _ready() -> void:
 	_charger_niveau(mini(debloque, liste_niveaux.size() - 1))
 	if mode_captures:
 		_mode_captures(dossier_captures)
+	else:
+		_lancer_musique()
 
 
 func _creer_ressources() -> void:
@@ -424,21 +431,34 @@ func _creer_xr() -> void:
 	main_d = XRController3D.new()
 	main_d.tracker = &"right_hand"
 	origine.add_child(main_d)
-	_creer_gant(main_g, COULEURS[1])
-	_creer_gant(main_d, COULEURS[0])
+	_creer_gant(main_g, COULEURS[1], 1.0)
+	_creer_gant(main_d, COULEURS[0], -1.0)
 	rayon = MeshInstance3D.new()
 	var rm: BoxMesh = BoxMesh.new()
 	rm.size = Vector3(0.003, 0.003, 1.0)
 	rayon.mesh = rm
-	rayon.material_override = _mat_unie(Color(0.45, 0.95, 1.0))
+	rayon_mat = _mat_unie(Color(0.45, 0.95, 1.0))
+	rayon.material_override = rayon_mat
 	main_d.add_child(rayon)
 
 
-func _creer_gant(ctrl: XRController3D, couleur: Color) -> void:
+func _creer_gant(ctrl: XRController3D, couleur: Color, cote: float) -> void:
 	var gant: StandardMaterial3D = StandardMaterial3D.new()
-	gant.albedo_color = Color(0.16, 0.15, 0.2)
-	_boite(ctrl, Vector3(0.045, 0.03, 0.11), Vector3(0.0, 0.0, 0.03), gant)
-	_boite(ctrl, Vector3(0.047, 0.006, 0.02), Vector3(0.0, 0.016, 0.06), _mat_unie(couleur))
+	gant.albedo_color = Color(0.1, 0.09, 0.15)
+	gant.metallic = 0.4
+	gant.roughness = 0.4
+	var lumiere: StandardMaterial3D = _mat_lumineux(couleur, 2.5)
+	_boite(ctrl, Vector3(0.07, 0.026, 0.08), Vector3(0.0, 0.0, 0.03), gant)
+	for i in range(4):
+		var x: float = -0.026 + float(i) * 0.0175
+		var long_doigt: float = 0.05 if i == 1 or i == 2 else 0.042
+		_boite(ctrl, Vector3(0.015, 0.018, long_doigt), Vector3(x, 0.0, -0.01 - long_doigt * 0.5), gant)
+		_boite(ctrl, Vector3(0.016, 0.004, 0.006), Vector3(x, 0.01, -0.012 - long_doigt), lumiere)
+	var pouce: MeshInstance3D = _boite(ctrl, Vector3(0.017, 0.019, 0.045), Vector3(cote * 0.042, -0.004, 0.012), gant)
+	pouce.rotation.y = cote * 0.6
+	_boite(ctrl, Vector3(0.072, 0.006, 0.012), Vector3(0.0, 0.015, 0.05), lumiere)
+	_boite(ctrl, Vector3(0.066, 0.04, 0.014), Vector3(0.0, 0.0, 0.08), gant)
+	_boite(ctrl, Vector3(0.068, 0.042, 0.004), Vector3(0.0, 0.0, 0.09), lumiere)
 
 
 func _creer_sons() -> void:
@@ -448,6 +468,8 @@ func _creer_sons() -> void:
 	sons["pose"] = _ton([220.0, 330.0], 0.16, 0.5)
 	sons["pousse"] = _ton([300.0, 260.0], 0.14, 0.45)
 	sons["refus"] = _ton([140.0, 118.0], 0.2, 0.45)
+	sons["gravite"] = _ton([520.0, 440.0, 349.23, 261.63], 0.45, 0.4)
+	sons["survol"] = _ton([1320.0], 0.025, 0.08)
 	sons["victoire"] = _ton([523.25, 659.25, 783.99, 1046.5], 0.8, 0.4)
 
 
@@ -727,7 +749,7 @@ func _creer_mur(vue: String, largeur: int, hauteur: int, pos: Vector3, rot: Vect
 
 func _placer_plateau() -> void:
 	var t: Vector3i = puzzle.taille
-	plateau.position = Vector3(-t.x * CASE * 0.5, hauteur_table, -0.45 - t.z * CASE)
+	plateau.position = Vector3(centre_xz.x - t.x * CASE * 0.5, hauteur_table, centre_xz.y - 0.45 - t.z * CASE)
 	var hauteur_pied: float = maxf(0.2, hauteur_table / CASE - 0.8)
 	var bm: BoxMesh = pied.mesh as BoxMesh
 	bm.size = Vector3(t.x + 1.0, hauteur_pied, t.z * 0.7)
@@ -988,6 +1010,74 @@ func cmd_basculer() -> void:
 	_apres_action(puzzle.basculer(), "clic", "")
 
 
+func cmd_recentrer() -> void:
+	if camera_xr == null:
+		return
+	var tete: Vector3 = camera_xr.global_position
+	if tete.y < 0.3:
+		return
+	centre_xz = Vector2(tete.x, tete.z)
+	hauteur_table = clampf(tete.y - 0.55, 0.5, 1.4)
+	_placer_plateau()
+	_statut("Plateau recentré devant toi.")
+	_maj_ui()
+
+
+func cmd_musique() -> void:
+	if musique == null:
+		return
+	if musique.playing:
+		musique.stop()
+		_statut("Musique coupée (M pour la remettre).")
+	else:
+		musique.play()
+		_statut("Musique activée.")
+	_maj_ui()
+
+
+func _lancer_musique() -> void:
+	await get_tree().create_timer(0.4).timeout
+	musique = AudioStreamPlayer.new()
+	musique.stream = _musique_ambiante()
+	musique.volume_db = -13.0
+	add_child(musique)
+	musique.play()
+
+
+func _musique_ambiante() -> AudioStreamWAV:
+	var freq_ech: int = 8000
+	var accords: Array = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66], [164.81, 207.65, 246.94]]
+	var duree_accord: float = 4.0
+	var n_accord: int = int(duree_accord * freq_ech)
+	var n: int = n_accord * accords.size()
+	var donnees: PackedByteArray = PackedByteArray()
+	donnees.resize(n * 2)
+	var pas: float = duree_accord / 8.0
+	for k in range(accords.size()):
+		var notes: Array = accords[k]
+		var f0: float = notes[0]
+		var f1: float = notes[1]
+		var f2: float = notes[2]
+		for j in range(n_accord):
+			var t: float = float(j) / float(freq_ech)
+			var enveloppe: float = sin(PI * float(j) / float(n_accord))
+			var v: float = (sin(TAU * f0 * t) + sin(TAU * f1 * t) + sin(TAU * f2 * t) + 0.6 * sin(TAU * f0 * 0.5 * t)) * enveloppe * 0.13
+			var idx: int = int(t / pas)
+			var tp: float = t - float(idx) * pas
+			var note: float = float(notes[idx % 3]) * 2.0
+			v += sin(TAU * note * t) * exp(-tp * 5.0) * 0.14
+			donnees.encode_s16((k * n_accord + j) * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	var w: AudioStreamWAV = AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = freq_ech
+	w.stereo = false
+	w.data = donnees
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	return w
+
+
 func cmd_gravite() -> void:
 	if resolu:
 		return
@@ -998,7 +1088,7 @@ func cmd_gravite() -> void:
 	var ok: bool = puzzle.changer_gravite()
 	if ok and puzzle.main_idx < 0 and not puzzle.est_resolu():
 		puzzle.prendre_suivante()
-	_apres_action(ok, "pousse", "")
+	_apres_action(ok, "gravite", "")
 
 
 func cmd_suivant() -> void:
@@ -1149,6 +1239,12 @@ func _maj_visee(origine_monde: Vector3, dir_monde: Vector3) -> void:
 		survol.visible = true
 	else:
 		survol.visible = false
+	var cle_survol: String = str(survol_info.get("cellule", survol_info.get("colonne", "")))
+	if cle_survol != dernier_survol:
+		dernier_survol = cle_survol
+		if vr and cle_survol != "":
+			_vibrer(0.08, 0.015)
+			_jouer("survol")
 	if puzzle.main_idx >= 0 and not resolu and survol_info.has("colonne"):
 		var cible: Vector2i = survol_info["colonne"]
 		var avant: Vector2i = puzzle.main_pos
@@ -1236,6 +1332,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					cmd_niveau(1)
 			KEY_B:
 				cmd_niveau(-1)
+			KEY_M:
+				cmd_musique()
 	elif event is InputEventMouseButton:
 		var b: InputEventMouseButton = event
 		if b.button_index == MOUSE_BUTTON_RIGHT:
@@ -1284,9 +1382,15 @@ func _process(delta: float) -> void:
 
 
 func _process_vr(delta: float) -> void:
+	if not recentre_auto and temps > 1.5:
+		recentre_auto = true
+		cmd_recentrer()
+	if _appui(main_g, "primary_click", "g_clic_stick"):
+		cmd_recentrer()
 	var o: Vector3 = main_d.global_position
 	var d: Vector3 = -main_d.global_transform.basis.z
 	_maj_visee(o, d)
+	rayon_mat.albedo_color = Color(1.0, 0.75, 0.3) if survol.visible else Color(0.45, 0.95, 1.0, 0.6)
 	var longueur: float = 1.5
 	if survol.visible:
 		longueur = clampf(o.distance_to(plateau.to_global(survol.position)), 0.05, 3.0)

@@ -17,6 +17,7 @@ publiées dans l'onglet **Releases** du dépôt.
   (poussée en chaîne), tourner d'un quart de tour, basculer une pièce en main.
 - Blocs de pierre ancrés.
 - Murs de projection en temps réel : cyan = juste, gris = manquant, rouge = en trop.
+- Musique d'ambiance générée, bruitages, vibrations des manettes, recentrage automatique du plateau en VR.
 - Annulation, recommencement, indice (silhouette dorée), sauvegarde de la progression.
 
 ## Commandes Quest 3
@@ -30,6 +31,7 @@ publiées dans l'onglet **Releases** du dépôt.
 | X / Y | annuler / indice |
 | Poignée gauche | changer la gravité |
 | Menu (gauche) | recommencer |
+| Clic stick gauche | recentrer le plateau devant soi |
 | Stick gauche | hauteur du plateau (haut/bas), niveau précédent/suivant |
 | Gâchette gauche | niveau suivant (après réussite) |
 
@@ -38,7 +40,7 @@ publiées dans l'onglet **Releases** du dépôt.
 Souris pour viser, clic gauche pour poser ou choisir, clic droit glissé pour
 tourner la vue, molette pour zoomer. ZQSD / WASD / flèches pour déplacer ou
 pousser, Espace pour poser, R tourner, T basculer, Tab pièce suivante,
-G gravité, U ou Ctrl+Z annuler, H indice, F5 recommencer, N niveau suivant, Échap menu.
+G gravité, U ou Ctrl+Z annuler, H indice, F5 recommencer, N niveau suivant, M musique, Échap menu.
 
 ## Organisation
 
