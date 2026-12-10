@@ -913,15 +913,19 @@ func _maj_ui() -> void:
 	var cle: String = str(index_niveau)
 	if records.has(cle):
 		compteur += "    Ton meilleur : %d" % int(records[cle])
+	compteur += "    Étoiles : %d/%d" % [_etoiles(), liste_niveaux.size()]
 	if puzzle.gravites.size() > 1:
 		compteur += "    Gravité : %s" % String(NOMS_GRAVITE[puzzle.nom_gravite()])
 	var texte: String = String(niv["texte"])
 	var victoire: String = ""
 	if resolu:
-		if index_niveau + 1 < liste_niveaux.size():
-			victoire = "Portail rallumé en %d coups !" % puzzle.coups
+		var etoile: String = "  Solution parfaite : une étoile !" if puzzle.coups <= int(niv["record"]) else ""
+		if index_niveau + 1 >= liste_niveaux.size():
+			victoire = "Le dernier portail brille : les architectes de l'ombre renaissent !\nÉtoiles : %d / %d" % [_etoiles(), liste_niveaux.size()]
+		elif String(liste_niveaux[index_niveau + 1]["univers"]) != String(niv["univers"]):
+			victoire = "Univers %s terminé !%s" % [String(niv["univers"]), etoile]
 		else:
-			victoire = "Le Labyrinthe est franchi : tous les portails brillent !"
+			victoire = "Portail rallumé en %d coups !%s" % [puzzle.coups, etoile]
 	if ui != null:
 		ui_titre.text = titre
 		ui_compteur.text = compteur
@@ -939,6 +943,15 @@ func _maj_ui() -> void:
 		lignes.append("")
 		lignes.append(AIDE_VR)
 		info_3d.text = "\n".join(lignes)
+
+
+func _etoiles() -> int:
+	var total: int = 0
+	for n in range(liste_niveaux.size()):
+		var cle: String = str(n)
+		if records.has(cle) and int(records[cle]) <= int(liste_niveaux[n]["record"]):
+			total += 1
+	return total
 
 
 func _victoire() -> void:
@@ -1509,6 +1522,9 @@ func _mode_captures(dossier: String) -> void:
 	await _capture(dossier, "13_labyrinthe_plaque", 32, 0, false, false, false)
 	await _capture(dossier, "14_labyrinthe_impasse", 35, 4, false, false, false)
 	await _capture(dossier, "15_labyrinthe_resolu", 39, -1, false, true, false)
+	await _capture(dossier, "16_infini_pont_de_verre", 43, 1, false, false, false)
+	await _capture(dossier, "17_infini_dedale_suspendu", 48, 1, false, false, false)
+	await _capture(dossier, "18_infini_final", 49, -1, false, false, false)
 	if echecs == 0:
 		lignes.append("TOUS LES NIVEAUX OK")
 	else:
