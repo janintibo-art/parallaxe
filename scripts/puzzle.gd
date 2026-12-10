@@ -1,6 +1,6 @@
 extends RefCounted
 ## Logique pure d'un niveau de PARALLAXE.
-## Grille logique, pièces rigides, gravité vers le bas, poussées en chaîne,
+## Grille logique, pièces rigides, gravité orientable, poussées en chaîne,
 ## projections orthogonales et historique d'annulation. Aucun rendu ici.
 
 const FORMES := {
@@ -15,6 +15,15 @@ const FORMES := {
 
 const VUES := ["face", "cote", "dessus"]
 
+const DIRECTIONS := {
+	"bas": Vector3i(0, -1, 0),
+	"haut": Vector3i(0, 1, 0),
+	"est": Vector3i(1, 0, 0),
+	"ouest": Vector3i(-1, 0, 0),
+	"nord": Vector3i(0, 0, -1),
+	"sud": Vector3i(0, 0, 1),
+}
+
 var niveau: Dictionary = {}
 var taille: Vector3i = Vector3i(3, 3, 3)
 var vues: Array = []
@@ -26,6 +35,8 @@ var main_pos: Vector2i = Vector2i.ZERO
 var choix: int = -1
 var coups: int = 0
 var historique: Array = []
+var gravites: Array = ["bas"]
+var gravite_idx: int = 0
 
 
 static func normaliser(cellules: Array) -> Array:
@@ -86,6 +97,8 @@ func charger(niv: Dictionary) -> void:
 	taille = niv["taille"]
 	vues = niv["vues"].duplicate()
 	solution = niv["solution"].duplicate()
+	gravites = niv.get("gravites", ["bas"]).duplicate()
+	gravite_idx = 0
 	pieces = []
 	var teinte: int = 0
 	for p in niv["places"]:
@@ -150,15 +163,33 @@ func libre(cellules: Array, pos: Vector3i, ignore: Array, occ: Dictionary) -> bo
 	return true
 
 
+func direction_gravite() -> Vector3i:
+	var nom: String = String(gravites[gravite_idx])
+	var dir: Vector3i = DIRECTIONS[nom]
+	return dir
+
+
+func nom_gravite() -> String:
+	return String(gravites[gravite_idx])
+
+
+func _avance(pos: Vector3i, dir: Vector3i) -> int:
+	return pos.x * dir.x + pos.y * dir.y + pos.z * dir.z
+
+
 func _plus_bas(a: int, b: int) -> bool:
+	var dir: Vector3i = direction_gravite()
 	var pa: Vector3i = pieces[a]["pos"]
 	var pb: Vector3i = pieces[b]["pos"]
-	if pa.y == pb.y:
+	var va: int = _avance(pa, dir)
+	var vb: int = _avance(pb, dir)
+	if va == vb:
 		return a < b
-	return pa.y < pb.y
+	return va > vb
 
 
 func gravite() -> void:
+	var dir_g: Vector3i = direction_gravite()
 	var change: bool = true
 	while change:
 		change = false
@@ -170,7 +201,7 @@ func gravite() -> void:
 				continue
 			var occ: Dictionary = occupation()
 			var pos: Vector3i = p["pos"]
-			var dessous: Vector3i = pos + Vector3i(0, -1, 0)
+			var dessous: Vector3i = pos + dir_g
 			if libre(p["cellules"], dessous, [i], occ):
 				p["pos"] = dessous
 				change = true
@@ -181,7 +212,7 @@ func _memoriser() -> void:
 	for p in pieces:
 		var d: Dictionary = p
 		copie.append(d.duplicate(true))
-	historique.append({"pieces": copie, "coups": coups, "main": main_idx, "main_pos": main_pos, "choix": choix})
+	historique.append({"pieces": copie, "coups": coups, "main": main_idx, "main_pos": main_pos, "choix": choix, "gravite": gravite_idx})
 	if historique.size() > 200:
 		historique.pop_front()
 
@@ -195,6 +226,7 @@ func annuler() -> bool:
 	main_idx = s["main"]
 	main_pos = s["main_pos"]
 	choix = s["choix"]
+	gravite_idx = s["gravite"]
 	return true
 
 
@@ -257,8 +289,9 @@ func atterrissage() -> Vector3i:
 	var occ: Dictionary = occupation()
 	if not libre(cel, pos, [], occ):
 		return Vector3i(-1, -1, -1)
-	while pos.y > 0 and libre(cel, pos + Vector3i(0, -1, 0), [], occ):
-		pos.y -= 1
+	var dir: Vector3i = direction_gravite()
+	while libre(cel, pos + dir, [], occ):
+		pos += dir
 	return pos
 
 
@@ -342,6 +375,16 @@ func pousser(dx: int, dz: int) -> bool:
 	return true
 
 
+func changer_gravite() -> bool:
+	if gravites.size() < 2:
+		return false
+	_memoriser()
+	gravite_idx = (gravite_idx + 1) % gravites.size()
+	coups += 1
+	gravite()
+	return true
+
+
 func projection_actuelle(vue: String) -> Dictionary:
 	return projeter(cellules_occupees(), vue)
 
@@ -381,4 +424,6 @@ func executer(op: Array) -> bool:
 		return choisir(int(op[1]))
 	if nom == "pousser":
 		return pousser(int(op[1]), int(op[2]))
+	if nom == "gravite":
+		return changer_gravite()
 	return false

@@ -8,9 +8,10 @@ Moteur : Godot 4.3, rendu « Compatibilité ». Les compilations (APK Quest 3,
 EXE Windows) et les captures d'écran sont produites par GitHub Actions et
 publiées dans l'onglet **Releases** du dépôt.
 
-## Contenu de la version 0.2
+## Contenu de la version 0.3
 
-- 10 niveaux de l'univers « L'Éveil », tous vérifiés par un solveur.
+- 20 niveaux, tous vérifiés par un solveur : « L'Éveil » (1 à 10) et « L'Inversion » (11 à 20).
+- Gravité orientable (bas, haut, gauche, droite, fond, vers soi) selon les niveaux : les pièces glissent jusqu'à un obstacle.
 - Pièces : cube, duo, coin, L, T (et barre, S prêtes pour la suite).
 - Poser une pièce par le haut (elle tombe), pousser les pièces posées
   (poussée en chaîne), tourner d'un quart de tour, basculer une pièce en main.
@@ -27,6 +28,7 @@ publiées dans l'onglet **Releases** du dépôt.
 | A / B | tourner / basculer |
 | Poignée droite | pièce suivante |
 | X / Y | annuler / indice |
+| Poignée gauche | changer la gravité |
 | Menu (gauche) | recommencer |
 | Stick gauche | hauteur du plateau (haut/bas), niveau précédent/suivant |
 | Gâchette gauche | niveau suivant (après réussite) |
@@ -36,7 +38,7 @@ publiées dans l'onglet **Releases** du dépôt.
 Souris pour viser, clic gauche pour poser ou choisir, clic droit glissé pour
 tourner la vue, molette pour zoomer. ZQSD / WASD / flèches pour déplacer ou
 pousser, Espace pour poser, R tourner, T basculer, Tab pièce suivante,
-U ou Ctrl+Z annuler, H indice, F5 recommencer, N niveau suivant, Échap menu.
+G gravité, U ou Ctrl+Z annuler, H indice, F5 recommencer, N niveau suivant, Échap menu.
 
 ## Organisation
 

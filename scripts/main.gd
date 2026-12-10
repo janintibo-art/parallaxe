@@ -14,9 +14,10 @@ const COULEUR_OK: Color = Color(0.2, 0.85, 1.0)
 const COULEUR_MANQUE: Color = Color(0.42, 0.38, 0.56)
 const COULEUR_TROP: Color = Color(1.0, 0.3, 0.38)
 const NOMS_VUES: Dictionary = {"face": "FACE", "cote": "CÔTÉ", "dessus": "DESSUS"}
+const NOMS_GRAVITE: Dictionary = {"bas": "vers le bas", "haut": "vers le haut", "est": "vers la droite", "ouest": "vers la gauche", "nord": "vers le fond", "sud": "vers toi"}
 
-const AIDE_PC: String = "Souris : viser · clic gauche = poser / choisir · clic droit glissé = tourner la vue · molette = zoom\nZQSD, WASD ou flèches : déplacer la pièce en main ou pousser la pièce choisie\nEspace : poser · R : tourner · T : basculer · Tab : pièce suivante · U ou Ctrl+Z : annuler · H : indice · F5 : recommencer · N : niveau suivant · Échap : menu"
-const AIDE_VR: String = "Gâchette droite : poser / choisir · Stick droit : déplacer / pousser\nA : tourner · B : basculer · Poignée droite : pièce suivante\nX : annuler · Y : indice · Menu : recommencer\nStick gauche : hauteur (haut/bas), niveaux (gauche/droite) · Gâchette gauche : niveau suivant"
+const AIDE_PC: String = "Souris : viser · clic gauche = poser / choisir · clic droit glissé = tourner la vue · molette = zoom\nZQSD, WASD ou flèches : déplacer la pièce en main ou pousser la pièce choisie\nEspace : poser · R : tourner · T : basculer · Tab : pièce suivante · G : gravité · U ou Ctrl+Z : annuler · H : indice · F5 : recommencer · N : niveau suivant · Échap : menu"
+const AIDE_VR: String = "Gâchette droite : poser / choisir · Stick droit : déplacer / pousser\nA : tourner · B : basculer · Poignée droite : pièce suivante\nX : annuler · Y : indice · Poignée gauche : gravité · Menu : recommencer\nStick gauche : hauteur (haut/bas), niveaux (gauche/droite) · Gâchette gauche : niveau suivant"
 
 var puzzle: Puzzle = Puzzle.new()
 var liste_niveaux: Array = []
@@ -38,6 +39,7 @@ var noeud_murs: Node3D
 var noeud_pieces: Node3D
 var pied: MeshInstance3D
 var survol: MeshInstance3D
+var fleche: Node3D
 var info_3d: Label3D
 var camera_pc: Camera3D
 var camera_xr: XRCamera3D
@@ -316,6 +318,20 @@ func _creer_plateau() -> void:
 	survol.material_override = mat_survol
 	survol.visible = false
 	plateau.add_child(survol)
+	fleche = Node3D.new()
+	plateau.add_child(fleche)
+	var mat_fleche: StandardMaterial3D = _mat_unie(Color(1.0, 0.74, 0.25))
+	_boite(fleche, Vector3(0.14, 0.7, 0.14), Vector3(0.0, -0.1, 0.0), mat_fleche)
+	var pointe: MeshInstance3D = MeshInstance3D.new()
+	var cone: CylinderMesh = CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.3
+	cone.height = 0.4
+	pointe.mesh = cone
+	pointe.material_override = mat_fleche
+	pointe.position = Vector3(0.0, 0.45, 0.0)
+	fleche.add_child(pointe)
+	fleche.visible = false
 	info_3d = Label3D.new()
 	info_3d.pixel_size = 0.01
 	info_3d.font_size = 32
@@ -472,26 +488,42 @@ func _creer_ui() -> void:
 	titre.text = "PARALLAXE — Les architectes de l'ombre"
 	titre.add_theme_font_size_override("font_size", 24)
 	boite.add_child(titre)
-	var sous_titre: Label = Label.new()
-	sous_titre.text = "Univers 1 : L'Éveil"
-	boite.add_child(sous_titre)
+	var colonnes: HBoxContainer = HBoxContainer.new()
+	colonnes.add_theme_constant_override("separation", 18)
+	boite.add_child(colonnes)
+	var colonne_univers: VBoxContainer = null
+	var univers_courant: String = ""
 	for n in range(liste_niveaux.size()):
+		var univers: String = String(liste_niveaux[n]["univers"])
+		if univers != univers_courant or colonne_univers == null:
+			univers_courant = univers
+			colonne_univers = VBoxContainer.new()
+			colonne_univers.add_theme_constant_override("separation", 4)
+			colonnes.add_child(colonne_univers)
+			var sous_titre: Label = Label.new()
+			sous_titre.text = "Univers : " + univers
+			sous_titre.modulate = Color(1.0, 0.82, 0.45)
+			colonne_univers.add_child(sous_titre)
 		var b: Button = Button.new()
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(_choisir_niveau_menu.bind(n))
-		boite.add_child(b)
+		colonne_univers.add_child(b)
 		ui_boutons_niveaux.append(b)
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	boite.add_child(actions)
 	var b_reprendre: Button = Button.new()
 	b_reprendre.text = "Reprendre"
 	b_reprendre.pressed.connect(_basculer_menu)
-	boite.add_child(b_reprendre)
+	actions.add_child(b_reprendre)
 	var b_recommencer: Button = Button.new()
 	b_recommencer.text = "Recommencer le niveau"
 	b_recommencer.pressed.connect(_recommencer_menu)
-	boite.add_child(b_recommencer)
+	actions.add_child(b_recommencer)
 	var b_quitter: Button = Button.new()
 	b_quitter.text = "Quitter"
 	b_quitter.pressed.connect(_quitter)
-	boite.add_child(b_quitter)
+	actions.add_child(b_quitter)
 	ui_menu.visible = false
 
 
@@ -571,6 +603,7 @@ func _construire_plateau_niveau() -> void:
 	_creer_mur("cote", t.z, t.y, Vector3(-0.8, 0.0, 0.0), Vector3(0.0, -90.0, 0.0), -1.0)
 	_creer_mur("dessus", t.x, t.z, Vector3(t.x + 1.0, -0.17, 0.0), Vector3(90.0, 0.0, 0.0), -1.0)
 	info_3d.position = Vector3(t.x * 0.5, t.y + 3.2, -0.8)
+	fleche.position = Vector3(-1.0, t.y + 0.8, t.z + 0.6)
 
 
 func _creer_mur(vue: String, largeur: int, hauteur: int, pos: Vector3, rot: Vector3, sens: float) -> void:
@@ -631,7 +664,25 @@ func _portail(actif: bool) -> void:
 
 # ---------------------------------------------------------------- affichage
 
+func _maj_fleche() -> void:
+	fleche.visible = puzzle.gravites.size() > 1
+	var dir: Vector3i = puzzle.direction_gravite()
+	var rot: Vector3 = Vector3(180.0, 0.0, 0.0)
+	if dir == Vector3i(0, 1, 0):
+		rot = Vector3.ZERO
+	elif dir == Vector3i(1, 0, 0):
+		rot = Vector3(0.0, 0.0, -90.0)
+	elif dir == Vector3i(-1, 0, 0):
+		rot = Vector3(0.0, 0.0, 90.0)
+	elif dir == Vector3i(0, 0, -1):
+		rot = Vector3(-90.0, 0.0, 0.0)
+	elif dir == Vector3i(0, 0, 1):
+		rot = Vector3(90.0, 0.0, 0.0)
+	fleche.rotation_degrees = rot
+
+
 func _rafraichir() -> void:
+	_maj_fleche()
 	_maj_pieces()
 	_maj_murs()
 	var etait: bool = resolu
@@ -725,18 +776,20 @@ func _statut(texte: String) -> void:
 
 func _maj_ui() -> void:
 	var niv: Dictionary = liste_niveaux[index_niveau]
-	var titre: String = "Niveau %d/%d : %s" % [index_niveau + 1, liste_niveaux.size(), String(niv["nom"])]
+	var titre: String = "%s · niveau %d/%d : %s" % [String(niv["univers"]), index_niveau + 1, liste_niveaux.size(), String(niv["nom"])]
 	var compteur: String = "Coups : %d    Solution la plus courte : %d" % [puzzle.coups, int(niv["record"])]
 	var cle: String = str(index_niveau)
 	if records.has(cle):
 		compteur += "    Ton meilleur : %d" % int(records[cle])
+	if puzzle.gravites.size() > 1:
+		compteur += "    Gravité : %s" % String(NOMS_GRAVITE[puzzle.nom_gravite()])
 	var texte: String = String(niv["texte"])
 	var victoire: String = ""
 	if resolu:
 		if index_niveau + 1 < liste_niveaux.size():
 			victoire = "Portail rallumé en %d coups !" % puzzle.coups
 		else:
-			victoire = "L'Éveil est terminé : tous les portails brillent !"
+			victoire = "L'Inversion est terminée : tous les portails brillent !"
 	if ui != null:
 		ui_titre.text = titre
 		ui_compteur.text = compteur
@@ -852,6 +905,19 @@ func cmd_basculer() -> void:
 		_rafraichir()
 		return
 	_apres_action(puzzle.basculer(), "clic", "")
+
+
+func cmd_gravite() -> void:
+	if resolu:
+		return
+	if puzzle.gravites.size() < 2:
+		_statut("La gravité ne peut pas changer dans ce niveau.")
+		_rafraichir()
+		return
+	var ok: bool = puzzle.changer_gravite()
+	if ok and puzzle.main_idx < 0 and not puzzle.est_resolu():
+		puzzle.prendre_suivante()
+	_apres_action(ok, "pousse", "")
 
 
 func cmd_suivant() -> void:
@@ -1074,6 +1140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				cmd_basculer()
 			KEY_TAB:
 				cmd_suivant()
+			KEY_G:
+				cmd_gravite()
 			KEY_U, KEY_BACKSPACE:
 				cmd_annuler()
 			KEY_H:
@@ -1167,6 +1235,8 @@ func _process_vr(delta: float) -> void:
 		cmd_indice()
 	if _appui(main_g, "trigger", "g_gachette"):
 		cmd_niveau_suivant()
+	if _appui(main_g, "grip", "g_poignee"):
+		cmd_gravite()
 	if _appui(main_g, "menu_button", "g_menu"):
 		cmd_recommencer()
 	var sg: Vector2 = main_g.get_vector2("primary")
@@ -1213,6 +1283,9 @@ func _mode_captures(dossier: String) -> void:
 	await _capture(dossier, "04_niveau9_piliers", 8, 0, false, false, false)
 	await _capture(dossier, "05_niveau10_resolu", 9, -1, false, false, false)
 	await _capture(dossier, "06_menu", 0, 0, false, false, true)
+	await _capture(dossier, "07_inversion_suspendu", 11, -1, false, false, false)
+	await _capture(dossier, "08_inversion_tiroir", 17, 1, false, false, false)
+	await _capture(dossier, "09_inversion_resolu", 19, -1, false, true, false)
 	if echecs == 0:
 		lignes.append("TOUS LES NIVEAUX OK")
 	else:
