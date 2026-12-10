@@ -21,7 +21,9 @@ void fragment() {
 	float arete = step(1.5, n);
 	float hauteur = clamp(position_locale.y / demi_taille * 0.5 + 0.5, 0.0, 1.0);
 	vec3 interieur = couleur.rgb * (0.45 + 0.4 * hauteur);
-	vec3 lumiere = couleur.rgb * 1.5 + vec3(0.12);
-	ALBEDO = mix(interieur, lumiere, arete) * eclat;
-	ALPHA = clamp(mix(remplissage, 1.0, arete) * couleur.a, 0.0, 1.0);
+	vec3 lumiere = couleur.rgb * 1.8 + vec3(0.18);
+	float bordure_vue = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.0);
+	vec3 verre = interieur + couleur.rgb * bordure_vue * 0.9;
+	ALBEDO = mix(verre, lumiere, arete) * eclat;
+	ALPHA = clamp((mix(remplissage + bordure_vue * 0.35, 1.0, arete)) * couleur.a, 0.0, 1.0);
 }

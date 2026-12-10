@@ -9,10 +9,10 @@ const SHADER_CUBE = preload("res://shaders/cube_neon.gdshader")
 
 const CASE: float = 0.14
 const SAUVEGARDE: String = "user://progression.cfg"
-const COULEURS: Array = [Color(0.25, 0.9, 1.0), Color(0.72, 0.42, 1.0), Color(1.0, 0.74, 0.25)]
-const COULEUR_OK: Color = Color(0.2, 0.85, 1.0)
-const COULEUR_MANQUE: Color = Color(0.42, 0.38, 0.56)
-const COULEUR_TROP: Color = Color(1.0, 0.3, 0.38)
+const COULEURS: Array = [Color(0.1, 0.92, 1.0), Color(0.78, 0.3, 1.0), Color(1.0, 0.68, 0.12)]
+const COULEUR_OK: Color = Color(0.15, 1.0, 0.95)
+const COULEUR_MANQUE: Color = Color(0.38, 0.2, 0.62)
+const COULEUR_TROP: Color = Color(1.0, 0.18, 0.35)
 const NOMS_VUES: Dictionary = {"face": "FACE", "cote": "CÔTÉ", "dessus": "DESSUS"}
 const NOMS_GRAVITE: Dictionary = {"bas": "vers le bas", "haut": "vers le haut", "est": "vers la droite", "ouest": "vers la gauche", "nord": "vers le fond", "sud": "vers toi"}
 
@@ -117,18 +117,21 @@ func _creer_ressources() -> void:
 	mesh_case = QuadMesh.new()
 	mesh_case.size = Vector2(0.92, 0.92)
 	mat_pierre = StandardMaterial3D.new()
-	mat_pierre.albedo_color = Color(0.3, 0.28, 0.34)
+	mat_pierre.albedo_color = Color(0.2, 0.17, 0.27)
 	mat_pierre.roughness = 0.95
 	mat_dalle = StandardMaterial3D.new()
-	mat_dalle.albedo_color = Color(0.44, 0.42, 0.5)
+	mat_dalle.albedo_color = Color(0.3, 0.26, 0.4)
+	mat_dalle.metallic = 0.3
+	mat_dalle.roughness = 0.35
 	mat_dalle.roughness = 0.85
 	mat_fond_mur = StandardMaterial3D.new()
 	mat_fond_mur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_fond_mur.albedo_color = Color(0.86, 0.84, 0.93)
+	mat_fond_mur.albedo_color = Color(0.07, 0.05, 0.16, 0.88)
+	mat_fond_mur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat_fond_mur.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_ligne = StandardMaterial3D.new()
 	mat_ligne.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_ligne.albedo_color = Color(0.45, 0.95, 1.0)
+	mat_ligne.albedo_color = Color(0.3, 1.0, 1.0)
 
 
 func _mat_neon(c: Color, eclat: float, remplissage: float) -> ShaderMaterial:
@@ -165,18 +168,26 @@ func _boite(parent: Node3D, dimensions: Vector3, pos: Vector3, mat: Material) ->
 
 func _creer_environnement() -> void:
 	var ciel_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	ciel_mat.sky_top_color = Color(0.3, 0.27, 0.58)
-	ciel_mat.sky_horizon_color = Color(0.88, 0.76, 0.93)
-	ciel_mat.ground_horizon_color = Color(0.9, 0.8, 0.95)
-	ciel_mat.ground_bottom_color = Color(0.64, 0.6, 0.82)
+	ciel_mat.sky_top_color = Color(0.05, 0.04, 0.2)
+	ciel_mat.sky_horizon_color = Color(1.0, 0.5, 0.42)
+	ciel_mat.sky_curve = 0.12
+	ciel_mat.ground_horizon_color = Color(0.85, 0.38, 0.55)
+	ciel_mat.ground_bottom_color = Color(0.12, 0.06, 0.28)
+	ciel_mat.ground_curve = 0.06
+	ciel_mat.sun_angle_max = 25.0
+	ciel_mat.sun_curve = 0.08
 	var ciel: Sky = Sky.new()
 	ciel.sky_material = ciel_mat
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = ciel
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.15
+	env.adjustment_saturation = 1.35
 	if not vr:
 		env.glow_enabled = true
 		env.glow_intensity = 0.6
@@ -185,11 +196,17 @@ func _creer_environnement() -> void:
 	we.environment = env
 	add_child(we)
 	var soleil: DirectionalLight3D = DirectionalLight3D.new()
-	soleil.rotation_degrees = Vector3(-42.0, 35.0, 0.0)
-	soleil.light_color = Color(1.0, 0.92, 0.86)
-	soleil.light_energy = 1.1
+	soleil.rotation_degrees = Vector3(-24.0, 150.0, 0.0)
+	soleil.light_color = Color(1.0, 0.7, 0.45)
+	soleil.light_energy = 1.5
 	soleil.shadow_enabled = not vr
 	add_child(soleil)
+	var contre: DirectionalLight3D = DirectionalLight3D.new()
+	contre.rotation_degrees = Vector3(-50.0, -40.0, 0.0)
+	contre.light_color = Color(0.45, 0.35, 1.0)
+	contre.light_energy = 0.6
+	contre.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(contre)
 
 
 func _creer_decor() -> void:
@@ -217,7 +234,7 @@ func _creer_decor() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
 	var mat_ruine: StandardMaterial3D = StandardMaterial3D.new()
-	mat_ruine.albedo_color = Color(0.38, 0.35, 0.44)
+	mat_ruine.albedo_color = Color(0.22, 0.18, 0.32)
 	mat_ruine.roughness = 1.0
 	for k in range(30):
 		var angle: float = rng.randf_range(0.0, TAU)
@@ -238,13 +255,16 @@ func _creer_decor() -> void:
 			socle.material_override = mat_pierre
 			socle.position = pos + Vector3(0.0, -haut * 0.5 - 0.6, 0.0)
 			decor.add_child(socle)
-		if k % 4 == 1:
-			var bande: MeshInstance3D = _boite(decor, Vector3(larg * 1.02, 0.06, 0.06), pos + Vector3(0.0, haut * 0.3, 0.0), mat_ligne)
+		if k % 2 == 1:
+			var bande: MeshInstance3D = _boite(decor, Vector3(larg * 1.04, 0.12, larg * 1.04), pos + Vector3(0.0, haut * 0.3, 0.0), _mat_lumineux(COULEURS[k % COULEURS.size()], 2.0))
 			bande.rotation.y = ruine.rotation.y
 	# Mer de nuages.
 	var mat_nuage: StandardMaterial3D = StandardMaterial3D.new()
-	mat_nuage.albedo_color = Color(0.96, 0.93, 1.0)
+	mat_nuage.albedo_color = Color(1.0, 0.72, 0.85)
 	mat_nuage.roughness = 1.0
+	mat_nuage.emission_enabled = true
+	mat_nuage.emission = Color(0.55, 0.25, 0.5)
+	mat_nuage.emission_energy_multiplier = 0.5
 	for k in range(16):
 		var nuage: MeshInstance3D = MeshInstance3D.new()
 		var sphere: SphereMesh = SphereMesh.new()
@@ -263,7 +283,7 @@ func _creer_decor() -> void:
 	portail_mat.albedo_color = Color(0.9, 0.7, 0.35)
 	portail_mat.emission_enabled = true
 	portail_mat.emission = Color(1.0, 0.72, 0.3)
-	portail_mat.emission_energy_multiplier = 0.4
+	portail_mat.emission_energy_multiplier = 0.8
 	var portail: Node3D = Node3D.new()
 	portail.position = Vector3(2.6, 1.7, -4.6)
 	portail.rotation_degrees = Vector3(0.0, -28.0, 0.0)
@@ -289,6 +309,45 @@ func _creer_decor() -> void:
 	portail_disque.visible = false
 	portail.add_child(portail_disque)
 	_boite(portail, Vector3(1.4, 1.2, 0.8), Vector3(0.0, -1.9, 0.0), mat_pierre)
+	_creer_ornements(decor, rng)
+
+
+func _mat_lumineux(c: Color, energie: float) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = energie
+	return m
+
+
+func _creer_ornements(decor: Node3D, rng: RandomNumberGenerator) -> void:
+	# Obélisques à bandes lumineuses autour de l'île.
+	for k in range(6):
+		var angle: float = TAU * float(k) / 6.0 + 0.3
+		var pos: Vector3 = Vector3(cos(angle) * 2.35, 0.0, sin(angle) * 2.35 - 0.6)
+		if pos.z > 0.4:
+			continue
+		var couleur: Color = COULEURS[k % COULEURS.size()]
+		_boite(decor, Vector3(0.22, 1.8, 0.22), pos + Vector3(0.0, 0.9, 0.0), mat_pierre)
+		_boite(decor, Vector3(0.24, 0.05, 0.24), pos + Vector3(0.0, 1.5, 0.0), _mat_lumineux(couleur, 2.5))
+		_boite(decor, Vector3(0.24, 0.05, 0.24), pos + Vector3(0.0, 0.5, 0.0), _mat_lumineux(couleur, 2.5))
+		var cristal: MeshInstance3D = _boite(decor, Vector3(0.16, 0.16, 0.16), pos + Vector3(0.0, 2.05, 0.0), _mat_lumineux(couleur, 3.0))
+		cristal.rotation = Vector3(0.6, 0.7, 0.0)
+	# Cristaux flottants colorés dans le ciel.
+	for k in range(40):
+		var a: float = rng.randf_range(0.0, TAU)
+		var d: float = rng.randf_range(4.0, 18.0)
+		var taille: float = rng.randf_range(0.08, 0.35)
+		var couleur_c: Color = COULEURS[k % COULEURS.size()]
+		var c: MeshInstance3D = _boite(decor, Vector3(taille, taille * 1.8, taille), Vector3(cos(a) * d, rng.randf_range(0.5, 7.0), sin(a) * d), _mat_lumineux(couleur_c, 2.2))
+		c.rotation = Vector3(rng.randf_range(0.0, 1.0), rng.randf_range(0.0, TAU), rng.randf_range(0.0, 1.0))
+	# Chemin de dalles lumineuses vers le portail.
+	for k in range(7):
+		var t: float = float(k) / 6.0
+		var pos_d: Vector3 = Vector3(lerpf(1.2, 2.4, t), lerpf(-0.05, -0.15, t), lerpf(-1.9, -4.2, t))
+		_boite(decor, Vector3(0.5, 0.1, 0.4), pos_d, mat_pierre)
+		_boite(decor, Vector3(0.52, 0.02, 0.06), pos_d + Vector3(0.0, 0.06, 0.0), mat_ligne)
 
 
 func _creer_plateau() -> void:
@@ -441,6 +500,20 @@ func _label(taille: int, pos: Vector2) -> Label:
 func _creer_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
+	var bandeau_haut: ColorRect = ColorRect.new()
+	bandeau_haut.color = Color(0.03, 0.02, 0.1, 0.55)
+	bandeau_haut.anchor_right = 1.0
+	bandeau_haut.offset_bottom = 118.0
+	bandeau_haut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(bandeau_haut)
+	var bandeau_bas: ColorRect = ColorRect.new()
+	bandeau_bas.color = Color(0.03, 0.02, 0.1, 0.55)
+	bandeau_bas.anchor_top = 1.0
+	bandeau_bas.anchor_right = 1.0
+	bandeau_bas.anchor_bottom = 1.0
+	bandeau_bas.offset_top = -80.0
+	bandeau_bas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(bandeau_bas)
 	ui_titre = _label(26, Vector2(18.0, 10.0))
 	ui_compteur = _label(18, Vector2(18.0, 48.0))
 	ui_texte = _label(18, Vector2(18.0, 76.0))
@@ -599,6 +672,11 @@ func _construire_plateau_niveau() -> void:
 	var centre: Vector3 = Vector3((x_min + x_max) * 0.5, -0.5, (z_min + z_max) * 0.5)
 	_boite(noeud_sol, Vector3(x_max - x_min, 0.6, z_max - z_min), centre, mat_pierre)
 	_boite(noeud_sol, Vector3(x_max - x_min, 0.08, 0.08), Vector3(centre.x, -0.22, z_max), mat_ligne)
+	var mat_bord: StandardMaterial3D = _mat_lumineux(Color(0.7, 0.35, 1.0), 2.0)
+	_boite(noeud_sol, Vector3(t.x + 0.1, 0.05, 0.05), Vector3(t.x * 0.5, 0.0, 0.0), mat_bord)
+	_boite(noeud_sol, Vector3(t.x + 0.1, 0.05, 0.05), Vector3(t.x * 0.5, 0.0, float(t.z)), mat_bord)
+	_boite(noeud_sol, Vector3(0.05, 0.05, t.z + 0.1), Vector3(0.0, 0.0, t.z * 0.5), mat_bord)
+	_boite(noeud_sol, Vector3(0.05, 0.05, t.z + 0.1), Vector3(float(t.x), 0.0, t.z * 0.5), mat_bord)
 	_creer_mur("face", t.x, t.y, Vector3(0.0, 0.0, -0.8), Vector3.ZERO, 1.0)
 	_creer_mur("cote", t.z, t.y, Vector3(-0.8, 0.0, 0.0), Vector3(0.0, -90.0, 0.0), -1.0)
 	_creer_mur("dessus", t.x, t.z, Vector3(t.x + 1.0, -0.1, 0.0), Vector3(90.0, 0.0, 0.0), -1.0)
@@ -637,7 +715,7 @@ func _creer_mur(vue: String, largeur: int, hauteur: int, pos: Vector3, rot: Vect
 	titre.pixel_size = 0.012
 	titre.font_size = 40
 	titre.outline_size = 10
-	titre.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	titre.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	titre.outline_modulate = Color(0.1, 0.06, 0.2)
 	var pos_titre: Vector3 = Vector3(largeur * 0.5, hauteur + 0.9, 0.0)
 	if vue == "dessus":
@@ -659,7 +737,7 @@ func _placer_plateau() -> void:
 func _portail(actif: bool) -> void:
 	if portail_mat == null:
 		return
-	portail_mat.emission_energy_multiplier = 3.0 if actif else 0.4
+	portail_mat.emission_energy_multiplier = 3.0 if actif else 0.8
 	portail_disque.visible = actif
 
 
@@ -769,7 +847,7 @@ func _maj_murs() -> void:
 		var titre: Label3D = donnees["titre"]
 		var ok: bool = puzzle.vue_correcte(String(vue))
 		titre.text = String(NOMS_VUES[vue]) + ("  OK" if ok else "")
-		titre.modulate = COULEUR_OK if ok else Color(0.95, 0.93, 1.0)
+		titre.modulate = COULEUR_OK if ok else Color(1.0, 0.8, 0.45)
 
 
 func _statut(texte: String) -> void:
