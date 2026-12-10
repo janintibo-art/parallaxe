@@ -601,7 +601,7 @@ func _construire_plateau_niveau() -> void:
 	_boite(noeud_sol, Vector3(x_max - x_min, 0.08, 0.08), Vector3(centre.x, -0.22, z_max), mat_ligne)
 	_creer_mur("face", t.x, t.y, Vector3(0.0, 0.0, -0.8), Vector3.ZERO, 1.0)
 	_creer_mur("cote", t.z, t.y, Vector3(-0.8, 0.0, 0.0), Vector3(0.0, -90.0, 0.0), -1.0)
-	_creer_mur("dessus", t.x, t.z, Vector3(t.x + 1.0, -0.17, 0.0), Vector3(90.0, 0.0, 0.0), -1.0)
+	_creer_mur("dessus", t.x, t.z, Vector3(t.x + 1.0, -0.1, 0.0), Vector3(90.0, 0.0, 0.0), -1.0)
 	info_3d.position = Vector3(t.x * 0.5, t.y + 3.2, -0.8)
 	fleche.position = Vector3(-1.0, t.y + 0.8, t.z + 0.6)
 
@@ -639,10 +639,11 @@ func _creer_mur(vue: String, largeur: int, hauteur: int, pos: Vector3, rot: Vect
 	titre.outline_size = 10
 	titre.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	titre.outline_modulate = Color(0.1, 0.06, 0.2)
-	titre.position = Vector3(largeur * 0.5, hauteur + 0.9, 0.0)
+	var pos_titre: Vector3 = Vector3(largeur * 0.5, hauteur + 0.9, 0.0)
 	if vue == "dessus":
-		titre.position = Vector3(largeur * 0.5, hauteur + 0.6, -1.0)
-	racine.add_child(titre)
+		pos_titre = Vector3(largeur * 0.5, hauteur + 0.6, -1.0)
+	titre.position = racine.transform * pos_titre
+	noeud_murs.add_child(titre)
 	murs[vue] = {"racine": racine, "cases": cases, "titre": titre}
 
 
@@ -746,6 +747,8 @@ func _maj_murs() -> void:
 		var racine: Node3D = donnees["racine"]
 		var active: bool = puzzle.vues.has(vue)
 		racine.visible = active
+		var etiquette: Label3D = donnees["titre"]
+		etiquette.visible = active
 		if not active:
 			continue
 		var cible: Dictionary = puzzle.cibles[vue]
@@ -1086,7 +1089,7 @@ func _viser_souris(pos: Vector2) -> void:
 
 func _centre_plateau() -> Vector3:
 	var t: Vector3i = puzzle.taille
-	return plateau.to_global(Vector3(t.x * 0.5 + 1.0, t.y * 0.3, t.z * 0.5))
+	return plateau.to_global(Vector3(t.x * 0.5 + 1.0, t.y * 0.55, t.z * 0.5))
 
 
 func _placer_camera_pc() -> void:
